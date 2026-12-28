@@ -40,3 +40,32 @@ def test_prerelease_order() -> None:
     expected = ["1.2-beta", "1.2", "1.2 Fix"]
     for versions in permutations(expected):
         assert sorted(versions, key=FlexVer) == expected
+
+
+def test_public_api() -> None:
+    """Keep keyword arguments and the exact spelling of a version."""
+    original = "v1.002+build.4"
+    version = FlexVer(version=original)
+    assert str(version) == original
+    assert compare(a=original, b="v1.2") == 0
+    assert version.compare(other=FlexVer("v1.2")) == 0
+    assert version <= FlexVer("v1.2") <= version
+
+
+def test_unsupported_comparison() -> None:
+    """Comparison with a different type follows Python's comparison protocol."""
+    version = FlexVer("1")
+    assert version != "1"
+    with pytest.raises(TypeError):
+        _ = version < "1"
+
+
+def test_ascii_digits_only() -> None:
+    """A non-ASCII digit can form part of a pre-release suffix."""
+    assert FlexVer("1.2-٢") < FlexVer("1.2") < FlexVer("1.2-2")
+
+
+def test_long_numbers() -> None:
+    """Comparing numbers does not depend on Python's integer conversion limit."""
+    assert FlexVer("9" * 5000) < FlexVer("1" + "0" * 5000)
+    assert FlexVer("0" * 5000 + "1") == FlexVer("1")
