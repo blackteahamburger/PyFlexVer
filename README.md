@@ -6,8 +6,12 @@ It requires Python 3.12 or later and has no runtime dependencies.
 
 ## Installation
 
-From a local checkout, run `python -m pip install .`. The distribution and
-import name are both `pyflexver`. It can coexist with the original `flexver`.
+```sh
+python -m pip install pyflexver
+```
+
+To install from a local checkout, run `python -m pip install .` instead.
+The import name is `pyflexver`, so it can coexist with the original `flexver`.
 
 ## Usage
 
@@ -30,7 +34,8 @@ Numeric parts compare by value, while text is case-sensitive. The first `+`
 starts build metadata, which is ignored for comparison. A suffix such as
 `-beta` sorts before the corresponding release. A lone hyphen is ordinary
 text, so `1.2-1` sorts **after** `1.2`. This differs from SemVer.
-See the [comparison rules](SPEC.md) and [test cases](tests/test_vectors.txt).
+See the [comparison rules](https://github.com/blackteahamburger/PyFlexVer/blob/main/SPEC.md)
+and [test cases](https://github.com/blackteahamburger/PyFlexVer/blob/main/tests/test_vectors.txt).
 
 ## Development
 
@@ -52,4 +57,5 @@ PyFlexVer is independently maintained. It builds on
 [FlexVer](https://git.sleeping.town/exa/FlexVer) by Una Thompson and the
 [original Python port](https://git.sleeping.town/exa/FlexVer/pulls/22) by
 ENDERZOMBI102. It includes the [ordering fix proposed upstream](https://git.sleeping.town/exa/FlexVer/pulls/24).
-The code and test vectors are distributed under [CC0 1.0](LICENSE).
+The code and test vectors are distributed under
+[CC0 1.0](https://github.com/blackteahamburger/PyFlexVer/blob/main/LICENSE).
