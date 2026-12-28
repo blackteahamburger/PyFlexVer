@@ -18,6 +18,10 @@
 1.5 < 1.5-2
 1.5-pre10 > 1.5-pre2
 
+# A trailing dash is an ordinary component, even before an appendix
+1.2 < 1.2-
+1.2- = 1.2-+build
+
 # Empty strings
  = 
 1 > 
