@@ -2,7 +2,7 @@
 
 PyFlexVer compares and sorts free-form version strings, including versions with
 more than three numeric parts, pre-release labels and informal suffixes.
-It requires Python 3.11 or later and has no runtime dependencies.
+It requires Python 3.12 or later and has no runtime dependencies.
 
 ## Installation
 
