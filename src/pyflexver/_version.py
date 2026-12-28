@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
+import re
 from functools import total_ordering
 from itertools import zip_longest
 from string import digits
-from typing import TYPE_CHECKING, NamedTuple
+from typing import NamedTuple, override
 
-if TYPE_CHECKING:
-    from collections.abc import Iterator
+# ASCII digits, ordinary text, or a hyphen and all following non-digits.
+_COMPONENTS = re.compile(r"[0-9]+|[^0-9-]+|-[^0-9]*")
 
 
 class _Component(NamedTuple):
@@ -29,10 +30,7 @@ class _Component(NamedTuple):
             if len(a) != len(b):
                 return len(a) - len(b)
 
-        for left, right in zip(a, b, strict=False):
-            if left != right:
-                return ord(left) - ord(right)
-        return len(a) - len(b)
+        return (a > b) - (a < b)
 
 
 # Pre-release (-1) < end of version (0) < ordinary component (1).
@@ -44,40 +42,55 @@ def _component(text: str) -> _Component:
     return _Component(text, -1 if prerelease else 1)
 
 
-def _decompose(version: str) -> Iterator[_Component]:
-    # Split at digit boundaries and at the start of a hyphenated suffix.
+def _decompose(version: str) -> tuple[_Component, ...]:
     if not version:
-        return
-
-    version = version.partition("+")[0]
-    start = 0
-    for index in range(1, len(version)):
-        first, current = version[start], version[index]
-        digit_boundary = (first in digits) != (current in digits)
-        if digit_boundary or (current == "-" and first != "-"):
-            yield _component(version[start:index])
-            start = index
-    yield _component(version[start:])
+        return ()
+    # A version starting with "+" has one empty text component.
+    parts = _COMPONENTS.findall(version.partition("+")[0]) or [""]
+    return tuple(map(_component, parts))
 
 
 @total_ordering
 class FlexVer:
     """A version that retains its original spelling and compares by component.
 
-    Use as a sorting key to parse each string once, e.g.
-    ``sorted(versions, key=FlexVer)``.
+    Use ``sorted(versions, key=FlexVer)`` to parse each string once.
+    Numeric components compare by value. Build metadata after the first ``+``
+    is ignored during comparison.
+
+    Examples:
+        >>> version = FlexVer("1.02+build.4")
+        >>> version == FlexVer("1.2")
+        True
+        >>> str(version)
+        '1.02+build.4'
     """
 
     __slots__ = ("_components", "_original")
-    __hash__ = None  # type: ignore[assignment]
+    __hash__: None = None  # type: ignore[assignment]
 
     def __init__(self, version: str) -> None:
-        """Parse the version once and keep the original for display."""
+        """Parse a version and keep the original text for display.
+
+        Args:
+            version: The version string. Case and whitespace before the first
+                ``+`` are significant.
+        """
+        super().__init__()
         self._original = version
-        self._components = tuple(_decompose(version))
+        self._components = _decompose(version)
 
     def compare(self, other: FlexVer) -> int:
-        """Return a negative, zero or positive integer for less, equal or greater."""
+        """Compare this version with another parsed version.
+
+        Args:
+            other: The parsed version to compare against.
+
+        Returns:
+            A negative integer if this version sorts before ``other``, zero for
+            equal precedence, or a positive integer if it sorts after ``other``.
+            Only the sign matters.
+        """
         for left, right in zip_longest(
             self._components, other._components, fillvalue=_END
         ):
@@ -92,26 +105,37 @@ class FlexVer:
             return NotImplemented
         return self.compare(other) < 0
 
+    @override
     def __eq__(self, other: object) -> bool:
         """Return whether the two versions have equal precedence."""
         if not isinstance(other, FlexVer):
             return NotImplemented
         return self.compare(other) == 0
 
+    @override
     def __str__(self) -> str:
         """Return the original version string, including any build metadata."""
         return self._original
 
+    @override
     def __repr__(self) -> str:
         """Return a Python expression for this version."""
         return f"FlexVer({self._original!r})"
 
 
 def compare(a: str, b: str) -> int:
-    """Compare two version strings.
+    """Compare two version strings using FlexVer ordering.
+
+    Args:
+        a: The left-hand version string.
+        b: The right-hand version string.
 
     Returns:
-        A negative integer if a < b, zero if a == b, or a positive integer
-        if a > b. Only the sign of the result is significant.
+        A negative integer if ``a`` sorts before ``b``, zero for equal precedence,
+        or a positive integer if ``a`` sorts after ``b``. Only the sign matters.
+
+    Examples:
+        >>> compare("1.9", "1.10") < 0
+        True
     """
     return FlexVer(a).compare(FlexVer(b))

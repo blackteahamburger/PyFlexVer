@@ -9,7 +9,7 @@ from pyflexver import FlexVer, compare
 
 
 def _vectors() -> list[tuple[str, str, str]]:
-    cases = []
+    cases: list[tuple[str, str, str]] = []
     for filename in ("test_vectors.txt", "large.txt"):
         path = Path(__file__).with_name(filename)
         for line in path.read_text(encoding="utf-8").splitlines():
@@ -44,9 +44,10 @@ def test_prerelease_order() -> None:
 
 def test_public_api() -> None:
     """Keep keyword arguments and the exact spelling of a version."""
-    original = "v1.002+build.4"
+    original = "v1.002+author's build"
     version = FlexVer(version=original)
     assert str(version) == original
+    assert repr(version) == f"FlexVer({original!r})"
     assert compare(a=original, b="v1.2") == 0
     assert version.compare(other=FlexVer("v1.2")) == 0
     assert version <= FlexVer("v1.2") <= version
