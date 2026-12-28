@@ -14,7 +14,7 @@ import dataclasses
 
 __author__ = 'ENDERZOMBI102 <enderzombi102.end@gmail.com>'
 __license__ = 'CC0-1.0'
-__version__ = '1.1.1'
+__version__ = '1.0.0'
 __all__ = [ 'FlexVer', 'compare' ]
 
 
