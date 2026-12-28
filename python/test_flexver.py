@@ -1,11 +1,16 @@
 # python: 3.11
+import itertools
 import typing
 import unittest
 import flexver
 
 
 class FlexVerTestCase(unittest.TestCase):
-	...
+	def test_prerelease_order(self):
+		expected = [ flexver.FlexVer(v) for v in ('1.2-beta', '1.2', '1.2 Fix') ]
+		for versions in itertools.permutations( expected ):
+			with self.subTest( versions=versions ):
+				self.assertEqual( sorted( versions ), expected )
 
 
 def createTest( index: int, line: str ) -> typing.Callable[[unittest.TestCase], None]:

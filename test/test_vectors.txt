@@ -18,6 +18,15 @@
 1.5 < 1.5-2
 1.5-pre10 > 1.5-pre2
 
+# Pre-release < end of version < ordinary suffix, even when '!' sorts before '-'
+1.2-beta < 1.2
+1.2 < 1.2!Fix
+1.2-beta < 1.2!Fix
+1.2!Fix > 1.2-beta
+1.2-beta < 1.2-1
+1.2-1 > 1.2-beta
+1.2-beta < 1.2-
+
 # A trailing dash is an ordinary component, even before an appendix
 1.2 < 1.2-
 1.2- = 1.2-+build
@@ -33,8 +42,7 @@ a-a < a
 # Check boundary between textual and appendix
 a+a = a
 
-# Dash is included in prerelease comparison (if stripped it will be a smaller component)
-# Note that a-a < a=a regardless since the prerelease splits the component creating a smaller first component; 0 is added to force splitting regardless
+# Force a component boundary before the suffix
 a0-a < a0=a
 
 # Pre-releases must contain only non-digit

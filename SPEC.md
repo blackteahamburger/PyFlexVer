@@ -1,4 +1,4 @@
-# FlexVer Specification 1.1.1
+# FlexVer comparison rules (fork of 1.1.1)
 
 This document describes the FlexVer algorithm at a high level. The concept behind FlexVer is to
 offer a standardized and SemVer-compatible intuitive version comparator. Its behavior is designed
@@ -70,9 +70,16 @@ are those that are final, where `/` is a null component:
 
 `1 . 0 . 1`
 
-Given the typed decomposition, the components can be compared as described below. If two components
-at the same index are of differing types and are both not null, then they are compared as if they
-are both Textual components based on their original text.
+Compare components from left to right and stop at the first unequal pair. If all pairs are
+equal, the versions compare equal. At each position, apply these rules in order.
+
+1. Pre-release components sort before null, which sorts before both Textual and Numeric components.
+2. Compare two Numeric components by numeric value.
+3. Compare all other pairs of non-null components as Textual using their original text.
+
+This fork applies the first rule even when comparing a pre-release directly with an ordinary
+component. For example, `1.2-beta < 1.2 < 1.2 Fix` requires `1.2-beta < 1.2 Fix`, even though
+the space in ` Fix` precedes `-` in Unicode.
 
 ### Textual
 For each codepoint in each of the two components (componentA and componentB), their numeric Unicode
@@ -142,8 +149,8 @@ return component.slice(i, component.length)
 ```
 
 ### Pre-release
-Pre-release components are compared identically to textual components, *except when being compared
-to null*. See the Null section for more.
+Two pre-release components are compared as text. A lone `-` is Textual, so
+`1.2-beta < 1.2 < 1.2-1`.
 
 ### Appendix
 Appendix components must be removed before comparison is done.
@@ -173,5 +180,5 @@ compared to which, *null is greater*. This implements the SemVer rule that `1.0-
 
 ## Sample Comparisons
 
-Please see the [test vectors](https://github.com/unascribed/FlexVer/blob/trunk/test/test_vectors.txt)
+Please see the [test vectors](test/test_vectors.txt)
 used by the reference implementations.

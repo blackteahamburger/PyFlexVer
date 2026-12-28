@@ -83,10 +83,12 @@ def compare( a: str, b: str ) -> int:
 @dataclasses.dataclass( frozen=True, eq=False, repr=False )
 class _VersionComponent:
 	_component: typing.Final[ str ] = ''
+	# Pre-release < end of version < ordinary component.
+	_rank: typing.ClassVar[ int ] = 1
 
 	def compare_to( self, that: '_VersionComponent' ) -> int:
-		if that == _null:
-			return 1
+		if self._rank != that._rank:
+			return self._rank - that._rank
 
 		a: str = self._component
 		b: str = that._component
@@ -107,8 +109,7 @@ class _VersionComponent:
 
 
 class _NullVersionComponent(_VersionComponent):
-	def compare_to( self, other: _VersionComponent ) -> int:
-		return 0 if other is _null else -other.compare_to( self )
+	_rank = 0
 
 	def __str__( self ) -> str:
 		return '/'
@@ -121,10 +122,7 @@ _null: typing.Final[ _VersionComponent ] = _NullVersionComponent()
 
 
 class _SemVerPrereleaseVersionComponent(_VersionComponent):
-	def compare_to( self, that: _VersionComponent ) -> int:
-		if that == _null:
-			return -1  # opposite order
-		return super().compare_to( that )
+	_rank = -1
 
 	def __repr__( self ) -> str:
 		return f'p{self._component}'
@@ -132,9 +130,6 @@ class _SemVerPrereleaseVersionComponent(_VersionComponent):
 
 class _NumericVersionComponent(_VersionComponent):
 	def compare_to( self, that: _VersionComponent ) -> int:
-		if that == _null:
-			return 1
-
 		if isinstance( that, _NumericVersionComponent ):
 			a: str = self._component.lstrip( '0' )
 			b: str = that._component.lstrip( '0' )
