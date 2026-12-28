@@ -1,184 +1,68 @@
-# FlexVer comparison rules (fork of 1.1.1)
+# PyFlexVer comparison rules
 
-This document describes the FlexVer algorithm at a high level. The concept behind FlexVer is to
-offer a standardized and SemVer-compatible intuitive version comparator. Its behavior is designed
-to match how a person would compare two version numbers, providing intuitive and "unsurprising"
-results.
-
-> **Note**
-> The following document provides a high-level logical overview of the algorithm. It does *not*
-> describe the most computationally efficient way to do it — or even, in fact, the way it is done
-> in the reference implementations. Please check the reference code for these, once this document
-> has introduced the concepts to you.
-
-## Unicode Behavior
-FlexVer works entirely in terms of Unicode scalar values, also known as Unicode codepoints. Many
-languages have strings in UTF-8 or UTF-16, which will require conversion to codepoints to properly
-implement FlexVer. Doing this is important to ensure equivalent behavior between languages.
-
-Supplementary plane Unicode codepoints are generally rare in version numbers, but it is nonetheless
-important to specify this behavior. Built-in language string comparisons often ignore Unicode and
-simply compare the literal code unit values.
-
-Despite usage of Unicode codepoints, for less surprising behavior and ease of implementation in
-languages without a full Unicode database, only the ASCII digits (`0123456789`) are considered to be
-*digits* in FlexVer (rather than the full Unicode definition), and that is how the term *digit* is
-used in the rest of this document.
+PyFlexVer follows [FlexVer 1.1.1](https://git.sleeping.town/exa/FlexVer/src/commit/1cf8807762b9ff8f8170d6aa8bf6e51075e9d708/SPEC.md)
+with a change to pre-release ordering. The comparison uses the original text
+without trimming whitespace, folding case or normalizing Unicode.
 
 ## Decomposition
-The core of a FlexVer comparison is the *decomposition* of the input string into a series of
-*components*. A component is a run of codepoints that are either all digits, or all are not digits.
-Additionally, for compatibility with SemVer, ASCII hyphen-minus `-` and ASCII plus `+` are considered
-"separator" characters, that will also split components themselves.
 
-Decompositions in this document will be represented with spaces separating all components, like so:
+1. Ignore the first `+` and everything after it.
+2. Split the remaining string at every transition between ASCII digits
+   (`0` through `9`) and other characters.
+3. Within a non-digit run, a hyphen starts a new component unless the
+   current component already starts with a hyphen. A component beginning
+   with a hyphen is a pre-release only if it contains at least one more
+   character. A single hyphen is ordinary text.
 
-`1 . 0 . 1 _ 01 a -pre 1 +exp 2`
+| Version | Components used for comparison |
+| --- | --- |
+| `b1.7.3` | `b`, `1`, `.`, `7`, `.`, `3` |
+| `1.0.0_01` | `1`, `.`, `0`, `.`, `0`, `_`, `01` |
+| `1.2-beta.10+build.7` | `1`, `.`, `2`, `-beta.`, `10` |
+| `1.2-1` | `1`, `.`, `2`, `-`, `1` |
+| `1.2 Fix` | `1`, `.`, `2`, ` Fix` |
+| `a-rc-test` | `a`, `-rc-test` |
 
-Given this fundamental decomposition, the components can be split into four types, based on their
-contents:
-
-1. **Textual** - the run is entirely *non-digit* codepoints, and does not contain a *separator* (unless of length 1)
-2. **Numeric** - the run is entirely *digit* codepoints
-3. **Pre-release** - the run is entirely *non-digit* codepoints, its first codepoint is ASCII hyphen-minus (`-`), **and it is longer than one codepoint**
-4. **Appendix** - the run is entirely *non-digit* codepoints, and its first codepoint is ASCII plus (`+`)
-
-Appendices are a special case. If an appendix component is encountered, that component and all of
-those following it are disregarded for comparison. This is one of the two SemVer compatibility special
-cases in FlexVer.
-
-Given this information, we can annotate the above decomposition with its component types,
-represented as `t`, `n`, `p`, and `a`:
-
-<code>n<b>1</b> t<b>.</b> n<b>0</b> t<b>.</b> n<b>1</b> t<b>_</b> n<b>01</b> t<b>a</b> p<b>-pre</b> n<b>1</b> a<b>+exp</b> n<b>2</b></code>
-
-Appendices are discarded, leaving us with:
-
-<code>n<b>1</b> t<b>.</b> n<b>0</b> t<b>.</b> n<b>1</b> t<b>_</b> n<b>01</b> t<b>a</b> p<b>-pre</b> n<b>1</b></code>
-
-> **Note**
-> This annotated form will not be used again, and is presented here for illustration. The type of a
-> component is trivial to determine once the rules are known.
+The empty string has no components. For compatibility with the original
+Python port, a nonempty string starting with `+` has one empty text
+component before the metadata. Thus `+build` and `+other` compare equal,
+and both sort after the empty string.
 
 ## Comparison
-When comparing two versions, an additional "null" component is introduced if the versions are of
-differing length. The shorter version is padded with nulls at the end, until it matches the length
-of the longer version. For instance, when comparing `1.0` and `1.0.1`, the following decompositions
-are those that are final, where `/` is a null component:
 
-`1 . 0 / /`
+Compare corresponding components from left to right until a pair differs.
+If all pairs compare equal, the versions are equal. When one version ends,
+use an end marker in place of its next component.
 
-`1 . 0 . 1`
+1. A pre-release precedes the end marker, which precedes both ordinary text
+   and numeric components. Apply this ordering even when neither version
+   has ended.
+2. Two numeric components compare by value. Ignore leading zeroes, compare
+   the remaining lengths, then compare equal-length digit strings. This
+   also works for numbers longer than Python's integer conversion limit.
+3. Compare any other pair of components of equal rank by Unicode code point.
+   The first differing code point decides the order. When one string is a
+   prefix of the other, the shorter one sorts first.
 
-Compare components from left to right and stop at the first unequal pair. If all pairs are
-equal, the versions compare equal. At each position, apply these rules in order.
+### Why pre-releases need their own rank
 
-1. Pre-release components sort before null, which sorts before both Textual and Numeric components.
-2. Compare two Numeric components by numeric value.
-3. Compare all other pairs of non-null components as Textual using their original text.
+`1.2-beta` sorts before `1.2`, and `1.2` sorts before `1.2 Fix`.
+Comparing the two suffixes as plain text would put the space before the
+hyphen and create a cycle. Ranking pre-releases first gives a consistent
+result for all six permutations.
 
-This fork applies the first rule even when comparing a pre-release directly with an ordinary
-component. For example, `1.2-beta < 1.2 < 1.2 Fix` requires `1.2-beta < 1.2 Fix`, even though
-the space in ` Fix` precedes `-` in Unicode.
-
-### Textual
-For each codepoint in each of the two components (componentA and componentB), their numeric Unicode
-values are compared, starting from the first codepoint. The iteration continues until the shortest
-component ends. If any codepoint differs, that difference is the result. If all codepoints are
-equal, then the result is the difference between the length of the components. In psuedocode:
-
-```raku
-for i from 0 to min(componentA.length, componentB.length) exclusive:
-	let a = componentA[i]
-	let b = componentB[i]
-	if (a != b) return a <=> b
-return componentA.length <=> componentB.length
+```text
+1.2-beta < 1.2 < 1.2 Fix
 ```
 
-### Numeric
-This may either be implemented by parsing the component as an integer and comparing the integers,
-or as a codepoint-wise comparison following the same rules an integer parser would. Either is
-considered reasonable — the advantage of the codepoint-wise version being there is no limit to
-the length of a component, while the advantage of the integer-parse version being it is easier to
-implement. Both are described below.
+### Additional examples
 
-#### Integer parse
-Parse the component as an integer type, and return the difference between them. In psuedocode:
+| Comparison | Reason |
+| --- | --- |
+| `1.2.01 = 1.2.1+build.7` | Leading zeroes and build metadata do not affect precedence. |
+| `1.0 < 1.0.0` | The extra dot is an ordinary component. |
+| `1.2 < 1.2-1` | The digit after the hyphen starts a separate component. |
+| `1.2-rc2 < 1.2-rc10` | Both have the same pre-release text, followed by numbers. |
+| `1.62 < 1.62.x` | The suffix `.x` is literal text. |
 
-```raku
-int(componentA) <=> int(componentB)
-```
-
-You should prefer the largest fast integer type available in your language. This is usually a 64-bit
-integer. Parsing the string as an arbitrary-precision integer is wasteful for only doing a
-comparison.
-
-> **Warning**
-> Care must be taken to keep the original text around in the event of a fallback to textual
-> comparison, as mentioned above for when two components at the same index differ in type. If this
-> is not done, and instead a number is converted back into a string for such a comparison, *it will
-> be incorrect in the case of components with leading zeroes*.
-
-#### Codepoint-wise
-Remove zeroes from the beginnings of both components until doing so would leave them as length
-zero. If their lengths differ, that difference is the result. Otherwise, iterate through each
-codepoint, and compare their digit values. If those differ, that difference is the result. If all
-the codepoints' digit values match, the result is equal. In psuedocode:
-
-```raku
-componentA = removeLeadingZeroes(componentA)
-componentB = removeLeadingZeroes(componentB)
-if (componentA.length != componentB.length) return componentA.length <=> componentB.length
-for i from 0 to componentA.length exclusive:
-	let a = digit(componentA[i])
-	let b = digit(componentB[i])
-	if (a != b) return a <=> b
-return 0
-```
-
-As digits may only be ASCII, `digit` can be trivially implemented by subtracting the ASCII value of
-`0` (0x30, 48) from the codepoints. Many languages offer a utility method for this already.
-`removeLeadingZeroes` can be implemented similar to the following psuedocode:
-
-```raku
-if (component.length == 1) return component
-let i = 0
-while (i < a.length - 1 && digit(a[i]) == 0):
-	i++
-return component.slice(i, component.length)
-```
-
-### Pre-release
-Two pre-release components are compared as text. A lone `-` is Textual, so
-`1.2-beta < 1.2 < 1.2-1`.
-
-### Appendix
-Appendix components must be removed before comparison is done.
-
-### Null
-Null components always compare as less than other components, *except pre-release components*,
-compared to which, *null is greater*. This implements the SemVer rule that `1.0-pre1` is *less* than
-`1.0`. Two null components are of course equal, but a comparison of two nulls should never occur.
-
-## Sample Decompositions
-
-* b1.7.3 - `b 1 . 7 . 3`
-* b1.2.6 - `b 1 . 2 . 6`
-* a1.1.2 - `a 1 . 1 . 2`
-* 1.16.5-0.00.5 - `1 . 16 . 5 - 0 . 00 . 5`
-* 1.0.0 - `1 . 0 . 0`
-* 1.0.1 - `1 . 0 . 1`
-* 1.0.0_01 - `1 . 0 . 0 _ 01`
-* 0.17.1-beta.1 - `0 . 17 . 1 -beta. 1`
-* 1.4.5_01 - `1 . 4 . 5 _ 01`
-* 14w16a - `14 w 16 a`
-* 1.4.5_01+exp-1.17 - `1 . 4 . 5 _ 01 +exp- 1 . 17`
-* 13w02a - `13 w 02 a`
-* 0.6.0-1.18.x - `0 . 6 . 0 - 1 . 18 .x`
-* 1.0 - `1 . 0`
-* a-a - `a -a`
-
-## Sample Comparisons
-
-Please see the [test vectors](test/test_vectors.txt)
-used by the reference implementations.
+See the [shared test vectors](tests/test_vectors.txt) and [large-number test](tests/large.txt).

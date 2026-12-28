@@ -69,3 +69,8 @@ def test_long_numbers() -> None:
     """Comparing numbers does not depend on Python's integer conversion limit."""
     assert FlexVer("9" * 5000) < FlexVer("1" + "0" * 5000)
     assert FlexVer("0" * 5000 + "1") == FlexVer("1")
+
+
+def test_appendix_only() -> None:
+    """Preserve the Python port's distinction between missing and empty text."""
+    assert FlexVer("") < FlexVer("+build") == FlexVer("+other")
