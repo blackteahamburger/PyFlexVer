@@ -28,13 +28,20 @@ Issues = "https://github.com/blackteahamburger/PyFlexVer/issues"
 Specification = "https://github.com/blackteahamburger/PyFlexVer/blob/main/SPEC.md"
 
 [dependency-groups]
-dev = ["pytest>=9", "ruff>=0.17.7"]
+dev = [
+    "pyright>=1.1.414",
+    "pytest>=9",
+    "ruff>=0.17.7",
+]
 
 [tool.hatch.version]
 path = "src/pyflexver/__init__.py"
 
 [tool.hatch.build.targets.sdist]
 include = ["/src", "/tests", "/SPEC.md", "/ruff.toml"]
+
+[tool.pyright]
+typeCheckingMode = "strict"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

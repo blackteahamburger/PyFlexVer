@@ -19,11 +19,13 @@ jobs:
           version: "0.14.0"
           python-version: ${{ matrix.python }}
       - run: uv run --locked --no-editable pytest
-      - name: Lint, check formatting and build once
+      - name: Check code quality and build once
         if: strategy.job-index == 0
         run: |
           uv run --no-sync ruff check .
           uv run --no-sync ruff format --check .
+          uv run --no-sync pyright src tests
+          uv run --no-sync pyright --verifytypes pyflexver
           uv build --no-sources
       - uses: actions/upload-artifact@v7
         if: strategy.job-index == 0 && github.event_name == 'workflow_dispatch'
