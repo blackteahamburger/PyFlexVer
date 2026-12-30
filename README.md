@@ -46,6 +46,8 @@ from the project root.
 uv run --locked pytest
 uv run --locked ruff check .
 uv run --locked ruff format --check .
+uv run --locked pyright src tests
+uv run --locked pyright --verifytypes pyflexver
 uv build
 ```
 
