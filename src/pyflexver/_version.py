@@ -13,6 +13,8 @@ _COMPONENTS = re.compile(r"[0-9]+|[^0-9-]+|-[^0-9]*")
 
 
 class _Component(NamedTuple):
+    """One run of version text and its rank relative to the end marker."""
+
     text: str
     rank: int
 
@@ -43,6 +45,7 @@ def _component(text: str) -> _Component:
 
 
 def _decompose(version: str) -> tuple[_Component, ...]:
+    """Return the components that determine precedence, excluding build metadata."""
     if not version:
         return ()
     # A version starting with "+" has one empty text component.
@@ -55,8 +58,9 @@ class FlexVer:
     """A version that retains its original spelling and compares by component.
 
     Use ``sorted(versions, key=FlexVer)`` to parse each string once.
-    Numeric components compare by value. Build metadata after the first ``+``
-    is ignored during comparison.
+    Runs of ASCII digits compare by value. Text is case-sensitive, and
+    comparison ignores build metadata starting at the first ``+``.
+    Versions with equal precedence can have different spellings.
 
     Examples:
         >>> version = FlexVer("1.02+build.4")
@@ -64,6 +68,8 @@ class FlexVer:
         True
         >>> str(version)
         '1.02+build.4'
+        >>> FlexVer("1.2-beta") < FlexVer("1.2") < FlexVer("1.2-1")
+        True
     """
 
     __slots__ = ("_components", "_original")
@@ -126,6 +132,12 @@ class FlexVer:
 def compare(a: str, b: str) -> int:
     """Compare two version strings using FlexVer ordering.
 
+    Use this function for a single comparison. For sorting, use
+    ``sorted(versions, key=FlexVer)`` to avoid parsing strings repeatedly.
+
+    A string starting with ``+`` has one empty text component before the
+    build metadata. It sorts after the empty string, which has no components.
+
     Args:
         a: The left-hand version string.
         b: The right-hand version string.
@@ -136,6 +148,10 @@ def compare(a: str, b: str) -> int:
 
     Examples:
         >>> compare("1.9", "1.10") < 0
+        True
+        >>> compare("+build", "+other")
+        0
+        >>> compare("", "+build") < 0
         True
     """
     return FlexVer(a).compare(FlexVer(b))

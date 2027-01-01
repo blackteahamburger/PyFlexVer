@@ -36,7 +36,7 @@ def test_vectors(a: str, operator: str, b: str) -> None:
 
 
 def test_prerelease_order() -> None:
-    """Sorting must be independent of the input order."""
+    """Check pre-release ordering for all six permutations."""
     expected = ["1.2-beta", "1.2", "1.2 Fix"]
     for versions in permutations(expected):
         assert sorted(versions, key=FlexVer) == expected
@@ -54,7 +54,7 @@ def test_public_api() -> None:
 
 
 def test_unsupported_comparison() -> None:
-    """Comparison with a different type follows Python's comparison protocol."""
+    """Check that a version and a plain string compare unequal and cannot be ordered."""
     version = FlexVer("1")
     assert version != "1"
     with pytest.raises(TypeError):
@@ -62,12 +62,12 @@ def test_unsupported_comparison() -> None:
 
 
 def test_ascii_digits_only() -> None:
-    """A non-ASCII digit can form part of a pre-release suffix."""
+    """Treat a non-ASCII digit as text in a pre-release suffix."""
     assert FlexVer("1.2-٢") < FlexVer("1.2") < FlexVer("1.2-2")
 
 
 def test_long_numbers() -> None:
-    """Comparing numbers does not depend on Python's integer conversion limit."""
+    """Compare digit runs longer than Python's default integer conversion limit."""
     assert FlexVer("9" * 5000) < FlexVer("1" + "0" * 5000)
     assert FlexVer("0" * 5000 + "1") == FlexVer("1")
 
